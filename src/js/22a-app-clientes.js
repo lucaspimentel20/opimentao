@@ -69,7 +69,7 @@ function AppClientes({ s, c }) {
         <div class="card"><h2>Contas em aberto ${pend.length ? html`<span class="tag warn">${pend.length}</span>` : null}</h2>
           ${pend.length ? pend.map((t) => { const v = !t.avulso && s.vendas.find((x) => x.id === t.vendaId); const id = "p" + t.vendaId;
             return html`<div class="mc-linha" onClick=${() => v && abre(id)}>
-              <div class="mc-l1"><span><b>${t.avulso ? t.descricao || "Valor pendente" : "Nota " + numVenda(t.vendaId)}</b><small>${dataHora(t.criadoEm)}${t.venc ? " · vence " + dataBR(t.venc) : ""}</small></span>
+              <div class="mc-l1"><span><b>${t.avulso ? t.descricao || "Valor pendente" : "Nota " + numVenda(t.vendaId)}</b><small>${t.avulso ? dataBR(t.criadoEm) : dataHora(t.criadoEm)}${t.venc ? " · vence " + dataBR(t.venc) : ""}</small></span>
                 <span class="r"><b class=${t.vencido ? "neg" : ""}>${reais(t.saldo)}</b><small>${t.vencido ? "VENCIDA" : t.pago > 0 ? "pagou " + reais(t.pago) : t.avulso ? "fora de nota" : "toque p/ ver"}</small></span></div>
               ${v && aberto[id] ? html`<${ItensDaVenda} c=${c} v=${v}/>` : null}</div>`; }) : html`<p class="ok">Nada em aberto ✓</p>`}
           ${pend.length ? html`<div class="mc-it tot"><span>SALDO EM ABERTO</span><b>${reais(kk.deve)}</b></div>` : null}
