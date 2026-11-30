@@ -348,10 +348,47 @@ function Caixa({ s, c }) {
   </div>`;
 }
 
+// acrescentar itens esquecidos numa nota já fechada (mesmo de caixa fechado): baixa o estoque e soma no fiado do cliente
+function AcrescentarItens({ s, c, v, onFechar }) {
+  const linha = () => ({ k: novoId("I"), produtoId: "", unidade: "cx", qtd: "", preco: "" });
+  const [ls, setLs] = useState([linha()]); const [cli, setCli] = useState(v.clienteId || ""); const [mot, setMot] = useState(""); const [oc, rodar] = useAcao();
+  const precoDe = (pid, u) => { const p = S.produtos.find((x) => x.id === pid); const pr = u === "kg" ? p?.precoKg : p?.precoCx; return pr ? txtReais(pr) : ""; };
+  const muda = (k, campo, val) => setLs(ls.map((x) => { if (x.k !== k) return x; const n = { ...x, [campo]: val }; if ((campo === "produtoId" || campo === "unidade") && n.produtoId) n.preco = precoDe(n.produtoId, n.unidade); return n; }));
+  const num = (t) => { const n = Number(String(t || "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+  const usadas = ls.filter((x) => x.produtoId || x.qtd);
+  const itens = usadas.map((x) => { const q = num(x.qtd), p = paraCentavos(x.preco); return { ...x, q, p, total: Number.isFinite(q) && Number.isFinite(p) ? Math.round(q * p) : NaN, ok: !!x.produtoId && q > 0 && p > 0 && (x.unidade === "kg" || Number.isInteger(q)) }; });
+  const ok = itens.length && itens.every((i) => i.ok) && !!cli;
+  const soma = ok ? itens.reduce((a, i) => a + i.total, 0) : 0;
+  const prods = S.produtos.filter((p) => p.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => [p.id, p.nome]);
+  return html`<${Modal} grande titulo=${"Acrescentar na nota " + numVenda(v.id)} sub="Para produto que ficou fora da nota. Baixa do estoque e o valor entra no fiado do cliente nesta mesma nota (não entra dinheiro no caixa)." onFechar=${onFechar} rod=${html`<button class="btn out" onClick=${onFechar}>Cancelar</button><button class="btn" disabled=${!ok || oc} onClick=${() => rodar(async () => {
+    const calc = calcular(S); const novos = []; let custoAdd = 0;
+    for (const i of itens) {
+      const gramas = i.unidade === "kg" ? Math.round(i.q * 1000) : 0, caixas = i.unidade === "cx" ? i.q : 0;
+      const r = consumir(calc, i.produtoId, caixas, gramas, true, true); custoAdd += r.custo;
+      for (const d of r.deltas) { const l = calc.L.get(d.loteId); if (l) { l.cx += d.cx || 0; l.g += d.g || 0; } }
+      novos.push({ produtoId: i.produtoId, unidade: i.unidade, caixas, gramas, preco: i.p, total: i.total, custo: Number(r.custo.toFixed(4)), consumo: r.deltas, caixaria: null, acrescido: true });
+    }
+    const em = agora();
+    await alterar("vendas", v.id, { clienteId: cli, itens: [...v.itens, ...novos], subtotal: (v.subtotal || v.total) + soma, total: v.total + soma, prazo: (v.prazo || 0) + soma, custo: Number(((v.custo || 0) + custoAdd).toFixed(4)), acrescimos: [...(v.acrescimos || []), { em, por: S.eu, valor: soma, motivo: mot.trim(), itens: novos.map((x) => ({ produtoId: x.produtoId, unidade: x.unidade, caixas: x.caixas, gramas: x.gramas, preco: x.preco, total: x.total })) }] });
+    const cfg = impConfig(); if (cfg.despacho) imprimirDespacho({ clienteId: cli, criadoEm: em, acrescimo: true, itens: novos.map((x) => x.unidade === "kg" ? { produtoId: x.produtoId, unidade: "kg", gramas: x.gramas } : { produtoId: x.produtoId, unidade: "cx", caixas: x.caixas, meias: 0 }) }, c);
+    onFechar();
+  }, "Itens acrescentados na nota")}>Acrescentar ${soma ? reais(soma) : ""}</button>`}>
+    ${!v.clienteId ? html`<${Campo} r="Cliente" d="A nota não tinha cliente: o valor vai para o fiado de quem?"><${Sel} valor=${cli} set=${setCli} vazio="Escolha o cliente" opcoes=${S.clientes.filter((x) => x.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome)).map((x) => [x.id, x.nome])}/></${Campo}>` : null}
+    <div class="tab"><table><thead><tr><th>Produto</th><th>Unid.</th><th>Qtd</th><th>Preço (R$)</th><th class="r">Total</th><th></th></tr></thead><tbody>${ls.map((x) => { const it = itens.find((i) => i.k === x.k); return html`<tr>
+      <td style="min-width:150px"><${Sel} valor=${x.produtoId} set=${(val) => muda(x.k, "produtoId", val)} vazio="Produto" opcoes=${prods}/></td>
+      <td><${Sel} valor=${x.unidade} set=${(val) => muda(x.k, "unidade", val)} opcoes=${[["cx", "cx"], ["kg", "kg"]]}/></td>
+      <td><input inputmode="decimal" style="max-width:80px;text-align:right" placeholder="0" value=${x.qtd} onInput=${(e) => muda(x.k, "qtd", e.target.value)}/>${it && x.unidade === "cx" && it.q > 0 && !Number.isInteger(it.q) ? html`<br/><small style="color:var(--err)">caixa inteira</small>` : null}</td>
+      <td><input inputmode="decimal" style="max-width:100px;text-align:right" placeholder="0,00" value=${x.preco} onInput=${(e) => muda(x.k, "preco", e.target.value)}/></td>
+      <td class="r"><b>${it && it.ok ? reais(it.total) : "—"}</b></td>
+      <td>${ls.length > 1 ? html`<button class="btn ghost sm" onClick=${() => setLs(ls.filter((y) => y.k !== x.k))}>✕</button>` : null}</td></tr>`; })}</tbody></table></div>
+    <div class="lin" style="justify-content:space-between"><button class="btn out sm" onClick=${() => setLs([...ls, linha()])}>+ Produto</button><b>Nota: ${reais(v.total)} → ${reais(v.total + soma)}</b></div>
+    <${Campo} r="Observação" d="Opcional. Ex.: esqueci de lançar"><input value=${mot} onInput=${(e) => setMot(e.target.value)}/></${Campo}>
+  </${Modal}>`;
+}
 function Comprovante({ s, c, id }) {
   const v = s.vendas.find((x) => x.id === id);
   const [canc, setCanc] = useState(false); const [mot, setMot] = useState(""); const [oc, rodar] = useAcao(); const [pdfOc, rodarPdfWa] = useAcao(); const [avisoPdf, setAvisoPdf] = useState(null);
-  useEffect(() => { carregarScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js").catch(() => {}); carregarScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js").catch(() => {}); }, []); const [regEnt, setRegEnt] = useState(false); const [marcEnt, setMarcEnt] = useState(false);
+  useEffect(() => { carregarScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js").catch(() => {}); carregarScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js").catch(() => {}); }, []); const [regEnt, setRegEnt] = useState(false); const [marcEnt, setMarcEnt] = useState(false); const [acr, setAcr] = useState(false);
   // reabrir: a venda vira nota em aberto com os mesmos itens (o estoque continua baixado)
   const reabrir = () => rodar(async () => {
     const tt = c.titulos.find((t) => t.vendaId === v.id);
@@ -403,7 +440,8 @@ function Comprovante({ s, c, id }) {
       <a class="btn out" href="#caixa">Nova venda</a>
       ${v.status !== "cancelada" && !v.entrega ? html`<button class="btn out" onClick=${() => setMarcEnt(true)}>Marcar para entregar</button>` : null}
       ${gestor && v.status !== "cancelada" ? (sess && !sess.fechamento ? html`<button class="btn out" disabled=${oc} onClick=${reabrir}>Reabrir nota</button>` : html`<button class="btn out" disabled title="O caixa desta venda já foi fechado">Reabrir nota (caixa fechado)</button>`) : null}
-      ${gestor && v.status !== "cancelada" ? html`<button class="btn red" onClick=${() => setCanc(true)}>Cancelar venda</button>` : null}</div></div>
+      ${gestor && v.status !== "cancelada" ? html`<button class="btn out" onClick=${() => setAcr(true)}>+ Acrescentar item</button>` : null}${gestor && v.status !== "cancelada" ? html`<button class="btn red" onClick=${() => setCanc(true)}>Cancelar venda</button>` : null}</div></div>
+    ${acr ? html`<${AcrescentarItens} s=${s} c=${c} v=${v} onFechar=${() => setAcr(false)}/>` : null}
     <div class="cupom">
       <div class="c"><${Pimentao} t=${36}/><br/><b style="font-family:Fredoka;font-size:20px">O Pimentão</b><br/>HORTIFRUTI</div><hr/>
       <div class="c"><b>COMPROVANTE DE VENDA<br/>NÃO É DOCUMENTO FISCAL</b></div>
