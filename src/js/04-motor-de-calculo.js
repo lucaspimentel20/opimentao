@@ -52,7 +52,7 @@ function calcular(s) {
   for (const d of s.debitos || []) {
     if (d.status === "cancelado" || !(d.valor > 0)) continue;
     const p = pago.get(d.id) || 0; const saldo = d.valor - p;
-    titulos.push({ vendaId: d.id, avulso: true, descricao: d.descricao || "Valor pendente", clienteId: d.clienteId, valor: d.valor, pago: p, saldo, venc: d.vencimento || null, criadoEm: d.dataNota ? d.dataNota + "T12:00:00" : d.criadoEm, status: saldo <= 0 ? "quitado" : p > 0 ? "parcial" : "aberto", vencido: saldo > 0 && !!d.vencimento && d.vencimento < hoje });
+    titulos.push({ vendaId: d.id, avulso: true, itens: d.itens || null, descricao: d.descricao || "Valor pendente", clienteId: d.clienteId, valor: d.valor, pago: p, saldo, venc: d.vencimento || null, criadoEm: d.dataNota ? d.dataNota + "T12:00:00" : d.criadoEm, status: saldo <= 0 ? "quitado" : p > 0 ? "parcial" : "aberto", vencido: saldo > 0 && !!d.vencimento && d.vencimento < hoje });
   }
   const clientes = new Map(s.clientes.map((c) => [c.id, { deve: 0, vencido: 0, comprou: 0 }]));
   for (const t of titulos) { const c = clientes.get(t.clienteId); if (c) { c.deve += Math.max(0, t.saldo); if (t.vencido) c.vencido += t.saldo; } }

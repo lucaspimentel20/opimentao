@@ -6,7 +6,7 @@ function qtdItemTxt(i) { return i.unidade === "cx" ? cxMeiaTxt(i.caixas, i.meias
 function foneWa(f) { const t = String(f || "").replace(/\D/g, ""); return t ? (t.length <= 11 ? "55" + t : t) : ""; }
 
 function ItensDaVenda({ c, v }) {
-  return html`<div class="mc-itens">${v.itens.map((i) => html`<div class="mc-it"><span>${c.prod.get(i.produtoId)?.nome || "Produto"}<small> ${qtdItemTxt(i)} × ${reais(i.preco)}</small></span><b>${reais(i.total)}</b></div>`)}
+  return html`<div class="mc-itens">${v.itens.map((i) => html`<div class="mc-it"><span>${c.prod.get(i.produtoId)?.nome || i.nome || "Produto"}<small> ${i.antigo ? itemAntigoTxt(i) : qtdItemTxt(i) + " × " + reais(i.preco)}</small></span><b>${reais(i.total)}</b></div>`)}
     ${v.desconto ? html`<div class="mc-it"><span>Desconto</span><b>− ${reais(v.desconto)}</b></div>` : null}
     <div class="mc-it tot"><span>Total da nota</span><b>${reais(v.total)}</b></div>
     ${v.total - (v.prazo || 0) > 0 ? html`<div class="mc-it"><span>Pago na hora</span><b>${reais(v.total - (v.prazo || 0))}</b></div>` : null}</div>`;
@@ -17,6 +17,7 @@ function textoCobranca(s, c, cl) {
   const linhas = ["*O Pimentão Hortifruti*", `Olá, ${cl.nome}! Segue o resumo das suas contas em aberto:`, ""];
   for (const t of e.pend) {
     const v = !t.avulso && s.vendas.find((k) => k.id === t.vendaId);
+    if (!v && t.itens) { linhas.push(`*${t.descricao || "Nota antiga"}* — ${dataBR(t.criadoEm)}`); for (const i of t.itens) linhas.push(`  ${c.prod.get(i.produtoId)?.nome || i.nome}: ${itemAntigoTxt(i)} = ${reais(i.total)}`); linhas.push(`  Total ${reais(t.valor)}${t.pago > 0 ? " · já pago " + reais(t.pago) : ""} · *falta ${reais(t.saldo)}*`, ""); continue; }
     if (!v) { linhas.push(`*${t.descricao || "Valor pendente"}* (${dataBR(t.criadoEm)}) — falta *${reais(t.saldo)}*`, ""); continue; }
     linhas.push(`*Nota ${numVenda(v.id)}* — ${dataHora(v.criadoEm)}`);
     for (const i of v.itens) linhas.push(`  ${c.prod.get(i.produtoId)?.nome || "Produto"}: ${qtdItemTxt(i)} × ${reais(i.preco)} = ${reais(i.total)}`);
@@ -68,10 +69,10 @@ function AppClientes({ s, c }) {
         ${cxs.length ? html`<div class="card"><h2>Caixas vazias com o cliente</h2>${cxs.map(([t, q]) => html`<div class="mc-it"><span>${c.tipos.get(t)?.nome || "Caixa"}</span><b>${q}</b></div>`)}</div>` : null}
         <div class="card"><h2>Contas em aberto ${pend.length ? html`<span class="tag warn">${pend.length}</span>` : null}</h2>
           ${pend.length ? pend.map((t) => { const v = !t.avulso && s.vendas.find((x) => x.id === t.vendaId); const id = "p" + t.vendaId;
-            return html`<div class="mc-linha" onClick=${() => v && abre(id)}>
+            return html`<div class="mc-linha" onClick=${() => (v || t.itens) && abre(id)}>
               <div class="mc-l1"><span><b>${t.avulso ? t.descricao || "Valor pendente" : "Nota " + numVenda(t.vendaId)}</b><small>${t.avulso ? dataBR(t.criadoEm) : dataHora(t.criadoEm)}${t.venc ? " · vence " + dataBR(t.venc) : ""}</small></span>
-                <span class="r"><b class=${t.vencido ? "neg" : ""}>${reais(t.saldo)}</b><small>${t.vencido ? "VENCIDA" : t.pago > 0 ? "pagou " + reais(t.pago) : t.avulso ? "fora de nota" : "toque p/ ver"}</small></span></div>
-              ${v && aberto[id] ? html`<${ItensDaVenda} c=${c} v=${v}/>` : null}</div>`; }) : html`<p class="ok">Nada em aberto ✓</p>`}
+                <span class="r"><b class=${t.vencido ? "neg" : ""}>${reais(t.saldo)}</b><small>${t.vencido ? "VENCIDA" : t.pago > 0 ? "pagou " + reais(t.pago) : t.itens ? "nota antiga · toque p/ ver" : t.avulso ? "fora de nota" : "toque p/ ver"}</small></span></div>
+              ${aberto[id] && (v || t.itens) ? html`<${ItensDaVenda} c=${c} v=${v || { itens: t.itens.map((i) => ({ ...i, antigo: true })), total: t.valor, prazo: t.valor }}/>` : null}</div>`; }) : html`<p class="ok">Nada em aberto ✓</p>`}
           ${pend.length ? html`<div class="mc-it tot"><span>SALDO EM ABERTO</span><b>${reais(kk.deve)}</b></div>` : null}
         </div>
         <div class="card"><h2>Pagamentos recebidos</h2>${recs.length ? recs.map((r) => html`<div class="mc-it"><span>${dataHora(r.criadoEm)}<small> ${FORMAS[r.forma] || r.forma || ""}</small></span><b>${reais(r.valor)}</b></div>`) : html`<p class="txt">Nenhum pagamento ainda.</p>`}</div>
