@@ -97,26 +97,17 @@ function BotoesRelFiado({ s, c }) {
   const [oc, rodar] = useAcao(); const [aviso, setAviso] = useState(null);
   return html`<span class="acoes" style="display:inline-flex"><button class="btn out sm" onClick=${() => imprimirCupom(montarRelFiado(s, c))}>🖨️ Imprimir fiado</button><button class="btn out sm" disabled=${oc} onClick=${() => rodar(async () => { const a = await pdfDoCupom(montarRelFiado(s, c), "Relatorio-Fiado-" + hojeISO() + ".pdf"); entregarPdfs([a]); setAviso([a.name]); })}>${oc ? "Gerando…" : "📄 Fiado em PDF"}</button>${aviso ? html`<${AvisoPdf} nomes=${aviso} onFechar=${() => setAviso(null)}/>` : null}</span>`;
 }
-function FiadosWhats({ s, c, onFechar }) {
-  const devedores = s.clientes.filter((x) => (c.clientes.get(x.id)?.deve || 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome));
-  const [marc, setMarc] = useState(devedores.map((x) => x.id));
-  const [fone, setFone] = useState(() => { try { return localStorage.getItem("pim_fiado_contato") || ""; } catch { return ""; } });
-  const [prog, setProg] = useState(""); const [oc, rodar] = useAcao();
-  const sel = devedores.filter((x) => marc.includes(x.id)); const total = sel.reduce((a, x) => a + (c.clientes.get(x.id)?.deve || 0), 0);
-  const guardaFone = (v) => { setFone(v); try { localStorage.setItem("pim_fiado_contato", v); } catch { } };
-  const hoje = new Date().toLocaleDateString("pt-BR");
-  const texto = () => ["*O Pimentão — Fiados em aberto* (" + hoje + ")", "", ...sel.map((x) => { const e = extratoFiado(s, c, x.id); return `*${x.nome}* — deve *${reais(e.deve)}*\n` + e.pend.map((t) => `  ${e.dm(t.criadoEm)} ${e.nome(t)}: ${reais(t.saldo)}${t.vencido ? " (VENCIDA)" : ""}`).join("\n"); }), "", "*TOTAL: " + reais(total) + "*"].join("\n");
-  // cobrança: cada nota pendente COMPLETA (produtos, qtd x preço) + o resumo do que deve
-  const montarExtrato = (x) => {
-    const e = extratoFiado(s, c, x.id); const el = document.createElement("div");
+function cupomCobranca(s, c, x, soId) {
+    const e = extratoFiado(s, c, x.id); const el = document.createElement("div"); const hoje = new Date().toLocaleDateString("pt-BR");
+    const lista = soId ? c.titulos.filter((t) => t.vendaId === soId) : e.pend;
     const n2 = (v) => (v / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     const qI = (i) => (i.unidade === "cx" ? cxMeiaTxt(i.caixas, i.meias) : i.unidade === "meia" ? meiaTxt(i.meias || 1) : kg(i.gramas));
     const hm = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     render(html`<div class="cupom">
       <div class="c"><${Pimentao} t=${36}/><br/><b style="font-family:Fredoka;font-size:20px">O Pimentão</b><br/>HORTIFRUTI</div><hr/>
-      <div class="c"><b>COBRANÇA</b><br/>NOTAS EM ABERTO · ${hoje}</div><hr/>
+      <div class="c">${soId ? html`<b>${lista[0]?.itens ? "NOTA ANTIGA" : "CONTA EM ABERTO"}</b><br/>impressa em ${hoje}` : html`<b>COBRANÇA</b><br/>NOTAS EM ABERTO · ${hoje}`}</div><hr/>
       <div class="cli-cupom"><small>CLIENTE:</small> <b>${x.nome}</b></div><hr/>
-      ${e.pend.map((t) => { const v = !t.avulso && s.vendas.find((k) => k.id === t.vendaId);
+      ${lista.map((t) => { const v = !t.avulso && s.vendas.find((k) => k.id === t.vendaId);
         if (!v && t.itens) return html`<div class="par"><b>${(t.descricao || "NOTA ANTIGA").toUpperCase()}</b><b>${e.dm(t.criadoEm)}</b></div>
           ${t.itens.map((i) => html`<div>${c.prod.get(i.produtoId)?.nome || i.nome}</div><div class="par"><span>${String(i.qtd).replace(".", ",")} ${i.unidade === "kg" ? "kg" : "cx"} x ${n2(i.preco)}</span><span>${n2(i.total)}</span></div>`)}
           <div class="par"><span>Total da nota</span><span>R$ ${n2(t.totalNota || t.valor)}</span></div>
@@ -135,7 +126,18 @@ function FiadosWhats({ s, c, onFechar }) {
       <div class="c">${e.pend.length} conta${e.pend.length > 1 ? "s" : ""} em aberto · Obrigado pela preferência!</div>
     </div>`, el);
     return el.firstElementChild;
-  };
+}
+function FiadosWhats({ s, c, onFechar }) {
+  const devedores = s.clientes.filter((x) => (c.clientes.get(x.id)?.deve || 0) > 0).sort((a, b) => a.nome.localeCompare(b.nome));
+  const [marc, setMarc] = useState(devedores.map((x) => x.id));
+  const [fone, setFone] = useState(() => { try { return localStorage.getItem("pim_fiado_contato") || ""; } catch { return ""; } });
+  const [prog, setProg] = useState(""); const [oc, rodar] = useAcao();
+  const sel = devedores.filter((x) => marc.includes(x.id)); const total = sel.reduce((a, x) => a + (c.clientes.get(x.id)?.deve || 0), 0);
+  const guardaFone = (v) => { setFone(v); try { localStorage.setItem("pim_fiado_contato", v); } catch { } };
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  const texto = () => ["*O Pimentão — Fiados em aberto* (" + hoje + ")", "", ...sel.map((x) => { const e = extratoFiado(s, c, x.id); return `*${x.nome}* — deve *${reais(e.deve)}*\n` + e.pend.map((t) => `  ${e.dm(t.criadoEm)} ${e.nome(t)}: ${reais(t.saldo)}${t.vencido ? " (VENCIDA)" : ""}`).join("\n"); }), "", "*TOTAL: " + reais(total) + "*"].join("\n");
+  // cobrança: cada nota pendente COMPLETA (produtos, qtd x preço) + o resumo do que deve
+  const montarExtrato = (x) => cupomCobranca(s, c, x);
   // passo a passo: copia o extrato do cliente como IMAGEM e vai para a conversa do contato (Ctrl+V e Enter lá)
   const [pos, setPos] = useState(0);
   const atual = sel[pos];
@@ -187,10 +189,10 @@ function Clientes({ s, c, selId }) {
     const cxs = [...cx].filter(([, q]) => q !== 0);
     det = html`<div class="pag">
       <div class="cab"><div><a class="link" href="#clientes">← Clientes</a><h1>${cl.nome}</h1><span class="txt">${[cl.telefone, cl.documento].filter(Boolean).join(" · ")}</span></div>
-        <div class="acoes"><button class="btn out" onClick=${() => setEd(cl)}>Editar</button>${gestor ? html`<button class="btn out" onClick=${() => setDeb(true)}>+ Valor pendente</button><button class="btn out" onClick=${() => setAntiga(true)}>+ Nota antiga</button>` : null}${k.deve > 0 ? html`<button class="btn" onClick=${() => setRec(true)}>Receber</button>` : null}</div></div>
+        <div class="acoes"><button class="btn out" onClick=${() => setEd(cl)}>Editar</button>${gestor ? html`<button class="btn out" onClick=${() => setDeb(true)}>+ Valor pendente</button><button class="btn out" onClick=${() => setAntiga(true)}>+ Nota antiga</button>` : null}${k.deve > 0 ? html`<button class="btn out" onClick=${() => imprimirCupom(cupomCobranca(s, c, cl))}>🖨️ Imprimir contas em aberto</button><button class="btn" onClick=${() => setRec(true)}>Receber</button>` : null}</div></div>
       <div class="grade"><${Num} r="Total comprado" v=${reais(k.comprou)}/><${Num} r="Saldo devedor" v=${reais(k.deve)} tom=${k.deve ? "alerta" : "bom"} d=${cl.limite ? "limite " + reais(cl.limite) : ""}/><${Num} r="Vencido" v=${reais(k.vencido)} tom=${k.vencido ? "ruim" : ""}/><${Num} r="Caixas com o cliente" v=${cxs.reduce((a, [, q]) => a + Math.max(0, q), 0)}/></div>
       ${cxs.length ? html`<div class="card"><h2>Caixas vazias com o cliente</h2><div class="tab"><table><tbody>${cxs.map(([t, q]) => html`<tr><td>${c.tipos.get(t)?.nome}</td><td class="r"><b>${q > 0 ? q : "devolveu " + -q + " a mais"}</b></td><td><button class="btn ghost" onClick=${() => setMv({ tipo: "retorno_cliente", tipoId: t, parteId: cl.id, parteNome: cl.nome, q: Math.max(0, q) })}>Cliente devolveu</button></td></tr>`)}</tbody></table></div></div>` : null}
-      <div class="card"><div class="cab" style="margin:0"><h2>Fiado (compras na conta)</h2>${gestor ? html`<div class="acoes"><button class="btn out sm" onClick=${() => setAntiga(true)}>+ Nota antiga</button><button class="btn out sm" onClick=${() => setDeb(true)}>+ Valor pendente fora de nota</button></div>` : null}</div>${tits.length ? html`<div class="tab"><table><thead><tr><th>Venda</th><th>Data</th><th>Vencimento</th><th class="r">Valor</th><th class="r">Falta</th><th>Situação</th><th></th></tr></thead><tbody>${tits.map((t) => html`<tr><td>${t.avulso ? html`<b>${t.itens ? "Nota antiga" : "Fora de nota"}</b><br/><small>${t.descricao}</small>${t.resto ? html`<br/><small class="txt">nota ${reais(t.totalNota)} + resto anterior ${reais(t.resto)}</small>` : null}${t.itens ? html`<br/><small class="txt">${t.itens.map((i) => `${c.prod.get(i.produtoId)?.nome || i.nome}: ${itemAntigoTxt(i)}`).join("; ")}</small>` : null}` : html`<a class="link" href=${"#venda-" + t.vendaId}>${numVenda(t.vendaId)}</a>`}</td><td>${dataBR(t.criadoEm)}${t.avulso && gestor ? html` <button class="btn ghost sm" title="Corrigir a data" onClick=${() => mudarDataDebito(t)}>✏️</button>` : null}</td><td>${t.venc ? dataBR(t.venc) : "—"}</td><td class="r">${reais(t.valor)}</td><td class="r">${reais(Math.max(0, t.saldo))}</td><td>${t.vencido ? html`<span class="tag red">Vencido</span>` : t.status === "quitado" ? html`<span class="tag">Quitado</span>` : t.status === "parcial" ? html`<span class="tag warn">Pago em parte</span>` : html`<span class="tag warn">Em aberto</span>`}</td><td>${t.avulso ? (gestor && t.pago === 0 ? html`<button class="btn ghost sm" onClick=${() => cancelarDebito(t)}>Cancelar</button>` : null) : html`<${BotoesImpressao} v=${s.vendas.find((x) => x.id === t.vendaId)} c=${c}/>`}</td></tr>`)}</tbody></table></div>` : html`<${Vazio}>Nenhuma.</${Vazio}>`}</div>
+      <div class="card"><div class="cab" style="margin:0"><h2>Fiado (compras na conta)</h2>${gestor ? html`<div class="acoes"><button class="btn out sm" onClick=${() => setAntiga(true)}>+ Nota antiga</button><button class="btn out sm" onClick=${() => setDeb(true)}>+ Valor pendente fora de nota</button></div>` : null}</div>${tits.length ? html`<div class="tab"><table><thead><tr><th>Venda</th><th>Data</th><th>Vencimento</th><th class="r">Valor</th><th class="r">Falta</th><th>Situação</th><th></th></tr></thead><tbody>${tits.map((t) => html`<tr><td>${t.avulso ? html`<b>${t.itens ? "Nota antiga" : "Fora de nota"}</b><br/><small>${t.descricao}</small>${t.resto ? html`<br/><small class="txt">nota ${reais(t.totalNota)} + resto anterior ${reais(t.resto)}</small>` : null}${t.itens ? html`<br/><small class="txt">${t.itens.map((i) => `${c.prod.get(i.produtoId)?.nome || i.nome}: ${itemAntigoTxt(i)}`).join("; ")}</small>` : null}` : html`<a class="link" href=${"#venda-" + t.vendaId}>${numVenda(t.vendaId)}</a>`}</td><td>${dataBR(t.criadoEm)}${t.avulso && gestor ? html` <button class="btn ghost sm" title="Corrigir a data" onClick=${() => mudarDataDebito(t)}>✏️</button>` : null}</td><td>${t.venc ? dataBR(t.venc) : "—"}</td><td class="r">${reais(t.valor)}</td><td class="r">${reais(Math.max(0, t.saldo))}</td><td>${t.vencido ? html`<span class="tag red">Vencido</span>` : t.status === "quitado" ? html`<span class="tag">Quitado</span>` : t.status === "parcial" ? html`<span class="tag warn">Pago em parte</span>` : html`<span class="tag warn">Em aberto</span>`}</td><td>${t.avulso ? html`<button class="btn ghost sm" title="Imprimir" onClick=${() => imprimirCupom(cupomCobranca(s, c, cl, t.vendaId))}>🖨️</button>${gestor && t.pago === 0 ? html`<button class="btn ghost sm" onClick=${() => cancelarDebito(t)}>Cancelar</button>` : null}` : html`<${BotoesImpressao} v=${s.vendas.find((x) => x.id === t.vendaId)} c=${c}/>`}</td></tr>`)}</tbody></table></div>` : html`<${Vazio}>Nenhuma.</${Vazio}>`}</div>
       <div class="card"><h2>Pagamentos recebidos</h2>${recs.length ? html`<div class="tab"><table><thead><tr><th>Data</th><th>Forma</th><th>Recebido por</th><th class="r">Valor</th><th></th></tr></thead><tbody>${recs.map((r) => html`<tr class=${r.estorno ? "risc" : ""}><td>${dataHora(r.criadoEm)}</td><td>${FORMAS[r.forma]}</td><td>${nomePessoa(s, r.criadoPor)}</td><td class="r">${reais(r.valor)}</td><td>${r.estorno ? html`<span class="tag gray">Estornado</span>` : gestor ? html`<button class="btn ghost" onClick=${() => setEst(r)}>Estornar</button>` : null}</td></tr>`)}</tbody></table></div>` : html`<${Vazio}>Nenhum.</${Vazio}>`}</div>
       <div class="card"><h2>Histórico de compras</h2>${vs.length ? html`<div class="tab"><table><thead><tr><th>Venda</th><th>Data</th><th class="r">Total</th><th class="r">A prazo</th><th></th></tr></thead><tbody>${vs.map((v) => html`<tr class=${v.status === "cancelada" ? "risc" : ""}><td><a class="link" href=${"#venda-" + v.id}>${numVenda(v.id)}</a></td><td>${dataHora(v.criadoEm)}</td><td class="r">${reais(v.total)}</td><td class="r">${v.prazo ? reais(v.prazo) : "—"}</td><td><${BotoesImpressao} v=${v} c=${c}/></td></tr>`)}</tbody></table></div>` : html`<${Vazio}>Nenhuma.</${Vazio}>`}</div>
       ${rec ? html`<${Receber} s=${s} c=${c} cl=${cl} onFechar=${() => setRec(false)}/>` : null}
