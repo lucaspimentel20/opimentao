@@ -15,13 +15,14 @@ self.addEventListener("activate", (e) => {
 
 async function paginaPrimeiroRede(req) {
   const c = await caches.open(CACHE);
+  const chave = new URL(req.url).pathname.endsWith("/clientes.html") ? "./clientes.html" : "./index.html"; // cada app guarda a sua página
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
     const r = await fetch(req, { signal: ctl.signal, cache: "no-store" }); clearTimeout(t);
-    if (r.ok) c.put("./index.html", r.clone());
+    if (r.ok) c.put(chave, r.clone());
     return r;
   } catch {
-    return (await c.match("./index.html")) || (await c.match("./")) || Response.error();
+    return (await c.match(chave)) || (chave === "./index.html" ? await c.match("./") : null) || Response.error();
   }
 }
 async function guardadoPrimeiro(req) {

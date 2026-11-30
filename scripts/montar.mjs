@@ -18,4 +18,7 @@ writeFileSync(join(raiz, "dist/index.html"), html);
 // arquivos do app instalável (PWA), se existirem
 const pub = join(raiz, "src/publico");
 if (existsSync(pub)) for (const f of readdirSync(pub)) copyFileSync(join(pub, f), join(raiz, "dist", f));
+// versão de celular só para consultar clientes (mesmo sistema, mesma senha)
+const htmlCli = html.replace('"__MODO__"', '"clientes"').replace("<title>O Pimentão — Gestão</title>", "<title>O Pimentão — Clientes</title>").replace('href="manifest.webmanifest"', 'href="clientes.webmanifest"');
+writeFileSync(join(raiz, "dist/clientes.html"), htmlCli);
 console.log(`dist/index.html montado: ${partes.length} partes, ${(html.length / 1024).toFixed(0)} KB`);

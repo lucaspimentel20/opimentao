@@ -11,6 +11,7 @@ function App() {
   if (s.fase === "login" || s.fase === "inicio") return html`<${TelaLogin} s=${s}/><${Toast}/>`;
   if (s.fase === "bloqueado") return html`<div class="login"><div class="card" style="max-width:420px"><h2>Usuário desativado</h2><p class="txt">Fale com o gestor.</p><button class="btn" onClick=${sair}>Sair</button></div></div>`;
   if (!s.pronto || !c) return html`<div class="pag" style="padding:24px"><h1>O Pimentão</h1>${s.erro ? html`<p class="erro">${s.erro}</p>` : html`<p class="txt">Carregando dados…</p>`}</div>`;
+  if (MODO_CLIENTES) return html`<${AppClientes} s=${s} c=${c}/>`;
   const papel = papelDe(s); const gestor = papel === "gestor";
   const menu = MENU.filter((m) => !m[2] || gestor);
   let rota = h || (gestor ? "painel" : "caixa");

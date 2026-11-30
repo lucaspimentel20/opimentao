@@ -149,4 +149,27 @@ tr:last-child td{border-bottom:none}
 .cupom .tab3 .h{font-weight:800;font-size:.85em;border-bottom:1px dashed #000;padding-bottom:2px;margin-bottom:2px}
 /* títulos de seção dos relatórios impressos */
 .cupom .sec{display:block;text-align:center;font-weight:900;font-size:1.05em;margin:8px 0 2px;letter-spacing:.5px}
-.cupom .sub{display:block;text-align:center;font-size:.8em;margin-bottom:4px}
+.cupom .sub{display:block;text-align:center;font-size:.8em;margin-bottom:4px}/* ---- app de celular: consulta de clientes ---- */
+.mc{min-height:100vh;background:var(--bg)}
+.mc-topo{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--side);color:#fff;position:sticky;top:0;z-index:5}
+.mc-topo .logo{display:flex;align-items:center;gap:8px;font-family:Fredoka,sans-serif;font-size:1.15rem;font-weight:700}.mc-topo .logo small{font-weight:500;opacity:.8;font-size:.85rem}
+.mc-acoes{display:flex;gap:6px}.mc-ic{width:42px;height:42px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.25rem;cursor:pointer}
+.mc-pag{max-width:640px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.mc-resumo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mc-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:1px}
+.mc-box small{color:var(--muted);font-size:.78rem}.mc-box b{font-size:1.25rem}
+.mc-busca{width:100%;min-height:48px;font-size:1rem;border-radius:14px}
+.mc-chips{display:flex;gap:6px;overflow-x:auto}.mc-chip{flex:0 0 auto;min-height:38px;padding:0 14px;border-radius:20px;border:1.5px solid var(--border);background:var(--card);font-weight:800;cursor:pointer}
+.mc-chip.on{background:var(--side);color:#fff;border-color:var(--side)}
+.mc-cli{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:14px;color:inherit;text-decoration:none}
+.mc-cli span,.mc-l1 span{display:flex;flex-direction:column;min-width:0}.mc-cli .r,.mc-l1 .r{align-items:flex-end;text-align:right;flex:0 0 auto}
+.mc-cli small,.mc-l1 small{color:var(--muted);font-size:.8rem}.mc-cli b{font-size:1.02rem}.mc-cli .r b{color:var(--warn)}
+.mc .neg{color:var(--err)!important;font-weight:800}
+.mc-volta{color:var(--pri);font-weight:800;text-decoration:none}
+.mc-nome{margin:2px 0 0;font-size:1.5rem}
+.mc-botoes{display:flex;gap:6px;flex-wrap:wrap}.mc-botoes .btn{flex:1 1 auto;justify-content:center;text-decoration:none}
+.mc-linha{border-top:1px solid var(--border);padding:8px 0;cursor:pointer}.mc-linha:first-of-type{border-top:0}
+.mc-l1{display:flex;justify-content:space-between;gap:10px}
+.mc-itens{margin-top:6px;background:var(--surface);border-radius:10px;padding:6px 10px}
+.mc-it{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.mc-it span{min-width:0}.mc-it small{color:var(--muted)}
+.mc-it.tot{border-top:1px dashed var(--border);margin-top:4px;padding-top:6px;font-weight:800}
