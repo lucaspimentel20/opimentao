@@ -173,3 +173,5 @@ tr:last-child td{border-bottom:none}
 .mc-itens{margin-top:6px;background:var(--surface);border-radius:10px;padding:6px 10px}
 .mc-it{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.mc-it span{min-width:0}.mc-it small{color:var(--muted)}
 .mc-it.tot{border-top:1px dashed var(--border);margin-top:4px;padding-top:6px;font-weight:800}
+.mc .mc-deve{color:var(--err);font-size:1.15rem}
+.mc-nota{gap:8px}.mc-nota .btn{width:100%;justify-content:center;min-height:46px}
