@@ -89,7 +89,7 @@ function Pdv({ s, c, sessao }) {
     }
     if (negativos.length) setTimeout(() => toast("Atenção: estoque ficou NEGATIVO em " + negativos.join(", ") + ".", true), 400);
     await gravar("pedidos", id, { clienteId: cliente.id, itens: itens.map((i) => ({ ...i })), consumo, desconto: dc, status: "aberto", criadoPor: antes?.criadoPor || S.eu, criadoEm: antes?.criadoEm || agora(), atualizadoEm: agora(), atualizadoPor: S.eu });
-    { const cfg = impConfig(); if (cfg.auto && cfg.despacho) imprimirDespacho(despachoDe(itens, cliente.id), c); }
+    { const cfg = impConfig(); const dsp = despachoNovo(itens, antes?.itens, cliente.id); if (cfg.auto && cfg.despacho && dsp.itens.length) imprimirDespacho(dsp, c); }
     limpar();
   }, "Nota em aberto salva");
   const abrirPedido = (x) => {
@@ -135,6 +135,7 @@ function Pdv({ s, c, sessao }) {
       const ped = S.pedidos.find((x) => x.id === pedidoId);
       if (ped?.vendaOrigem) for (const e of S.entregas.filter((x) => x.vendaId === ped.vendaOrigem && x.status !== "cancelada")) await alterar("entregas", e.id, { vendaId: chave, vendaAnterior: ped.vendaOrigem });
     }
+    S.despachoDaVenda = pedAtual ? { id: chave, d: despachoNovo(itens, pedAtual.itens, cliente?.id) } : null;
     const id = chave; limpar(); S.imprimirVenda = id; location.hash = "venda-" + id;
     if (negativos.length) setTimeout(() => toast("Atenção: estoque ficou NEGATIVO em " + negativos.join(", ") + ". Confira a entrada desses produtos.", true), 400);
   }, troco > 0 ? `Venda concluída. Troco ${reais(troco)}` : "Venda concluída");
@@ -147,6 +148,18 @@ function Pdv({ s, c, sessao }) {
   const reservado = useMemo(() => { const m = new Map(); for (const p of s.pedidos) if (p.status === "aberto" && p.id !== pedidoId) for (const d of p.consumo || []) { if (d.abre || !d.produtoId) continue; const r = m.get(d.produtoId) || { cx: 0, g: 0 }; r.cx -= d.cx || 0; r.g -= d.g || 0; m.set(d.produtoId, r); } for (const [k, r] of m) if (r.cx <= 0 && r.g <= 0) m.delete(k); return m; }, [s.pedidos, pedidoId]);
   useEffect(() => { S.vendendo = itens.length > 0; if (!itens.length && S.novaVersao) verificarVersao(); return () => { S.vendendo = false; }; }, [itens.length]);
   // nota de despacho do jeito que está, SEM fechar a venda (pode ter item sem preço; não mexe em estoque, caixa nem fiado)
+  // nota reaberta: o despacho sai só com o que foi acrescentado (o resto já foi despachado)
+  const despachoNovo = (lista, anteriores, clienteId) => {
+    const atual = despachoDe(lista, clienteId); if (!anteriores || !anteriores.length) return atual;
+    const chave = (i) => i.produtoId + "|" + (i.unidade === "kg" ? "kg" : "cx");
+    const qt = (i) => (i.unidade === "kg" ? i.gramas || 0 : i.unidade === "meia" ? i.meias || 1 : (i.caixas || 0) * 2 + (i.meias || 0));
+    const ja = new Map(); for (const i of despachoDe(anteriores, clienteId).itens) ja.set(chave(i), (ja.get(chave(i)) || 0) + qt(i));
+    const soma = new Map(); for (const i of atual.itens) { const k = chave(i); const t = soma.get(k) || { produtoId: i.produtoId, kg: i.unidade === "kg", q: 0, caixaria: i.caixaria }; t.q += qt(i); soma.set(k, t); }
+    const itens = [];
+    for (const [k, t] of soma) { const d = t.q - (ja.get(k) || 0); if (d <= 0) continue; const extra = !ja.has(k) && t.caixaria ? { caixaria: t.caixaria } : {};
+      itens.push(t.kg ? { produtoId: t.produtoId, unidade: "kg", gramas: d, ...extra } : { produtoId: t.produtoId, unidade: "cx", caixas: Math.floor(d / 2), meias: d % 2, ...extra }); }
+    return { ...atual, itens, acrescimo: true };
+  };
   const despachoDe = (lista, clienteId) => ({ clienteId: clienteId || "", criadoEm: new Date().toISOString(), itens: lista.map((i) => {
       const q = qtds(i);
       const caixaria = i.vai ? listaCx(i) : [];
@@ -360,7 +373,7 @@ function Comprovante({ s, c, id }) {
     S.abrirPedido = pid; location.hash = "caixa";
   }, "Nota reaberta no caixa");
   // impressão automática logo depois de concluir a venda (se ligada neste aparelho)
-  useEffect(() => { if (v && S.imprimirVenda === v.id) { S.imprimirVenda = null; const cfg = impConfig(); if (cfg.auto) setTimeout(() => { imprimirCupom(".cupom"); if (cfg.despacho) imprimirDespacho(v, c); }, 120); }
+  useEffect(() => { if (v && S.imprimirVenda === v.id) { S.imprimirVenda = null; const cfg = impConfig(); if (cfg.auto) setTimeout(() => { imprimirCupom(".cupom"); const dp = S.despachoDaVenda?.id === v.id ? S.despachoDaVenda.d : null; S.despachoDaVenda = null; if (cfg.despacho && (!dp || dp.itens.length)) imprimirDespacho(dp || v, c); }, 120); }
     else if (v && S.reimprimir === v.id) { S.reimprimir = null; setTimeout(() => imprimirCupom(".cupom"), 120); } }, [v?.id, s.reimprimir]);
   if (!v) return html`<div class="pag"><${Vazio}>Venda não encontrada.</${Vazio}></div>`;
   const se = v.entrega ? situacaoEntrega(s, v) : null;

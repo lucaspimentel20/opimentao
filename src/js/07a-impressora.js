@@ -132,7 +132,7 @@ function imprimirDespacho(v, c) {
   const el = document.createElement("div");
   render(html`<div class="despacho">
     <div class="topo"><${Pimentao} t=${64}/><b>O PIMENTÃO</b><span>HORTIFRUTI</span></div>
-    <div class="tit">DESPACHO DE MERCADORIA</div>
+    <div class="tit">DESPACHO DE MERCADORIA</div>${v.acrescimo ? html`<div class="tit">** ACRÉSCIMO **</div>` : ""}
     <div class="cli">Cliente<b>${(v.clienteId && (S.clientes.find((x) => x.id === v.clienteId)?.nome || c.clientes.get(v.clienteId)?.nome)) || "Consumidor"}</b></div>
     <div class="dh"><span>${d.toLocaleDateString("pt-BR")}</span><span>${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div>
     <hr/>
