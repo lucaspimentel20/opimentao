@@ -2,7 +2,7 @@
 // A configuração é de cada aparelho (fica guardada no navegador), porque cada
 // computador ou celular tem a sua impressora.
 const IMP_CHAVE = "pimentao.impressora";
-const IMP_PADRAO = { largura: 80, margem: 3, fonte: 14, vias: 1, auto: true, negrito: true, despacho: true, v: 3 };
+const IMP_PADRAO = { modo: "direto", largura: 80, margem: 3, fonte: 14, vias: 1, auto: true, negrito: true, despacho: true, v: 3 };
 function impConfig() {
   try {
     const salvo = JSON.parse(localStorage.getItem(IMP_CHAVE) || "{}");
@@ -47,6 +47,7 @@ function imprimirAgora(alvo, cfgTeste, fim) {
   const cfg = cfgTeste || impConfig();
   const el = alvo;
   if (!el) { toast("Não achei o comprovante para imprimir", true); fim(); return; }
+  if (cfg.modo === "rawbt") { imprimirRawbt(el, cfg); fim(); return; }
   document.getElementById("area-impressao")?.remove(); document.getElementById("pagina-impressao")?.remove();
   const area = document.createElement("div"); area.id = "area-impressao";
   const vias = Math.min(Math.max(+cfg.vias || 1, 1), 3);
@@ -87,6 +88,7 @@ function ImpressoraConfig() {
   const util = Math.max(cfg.largura - 2 * cfg.margem, 30);
   return html`<div class="card"><h2>Impressora deste aparelho</h2>
     <p class="txt">Vale só para este computador ou celular. A impressora precisa estar instalada no aparelho (no Windows: Configurações › Impressoras; no Android: um app de impressão como o RawBT).</p>
+    <${Campo} r="Onde imprime" d=${cfg.modo === "rawbt" ? "Celular Android: instale o app RawBT na Play Store, pareie a impressora no Bluetooth do celular e escolha ela dentro do RawBT. Na 1ª impressão, marque para abrir sempre com o RawBT." : "Usa a impressora instalada no computador."}><${Sel} valor=${cfg.modo || "direto"} set=${(v) => mudar("modo", v)} opcoes=${[["direto", "Impressora do computador (cabo/USB)"], ["rawbt", "Celular → impressora Bluetooth (app RawBT)"]]}/></${Campo}>
     <div class="grade">
       <${Campo} r="Largura da bobina"><${Sel} valor=${String(cfg.largura)} set=${(v) => setCfg({ ...cfg, largura: +v, margem: +v === 58 ? 2 : 3, fonte: +v === 58 ? 11 : 14 })} opcoes=${[["80", "80 mm (mais comum no caixa)"], ["58", "58 mm (impressora pequena / portátil)"]]}/></${Campo}>
       <${Campo} r="Margem de cada lado (mm)" d=${"Área impressa: " + util + " mm"}><input type="number" min="0" max="8" step="0.5" value=${cfg.margem} onInput=${(e) => mudar("margem", +e.target.value)}/></${Campo}>
@@ -144,6 +146,52 @@ function imprimirDespacho(v, c) {
 }
 
 // ---- nota em PDF, no mesmo formato do cupom impresso (para mandar pelo WhatsApp) ----
+let RAWBT_LOTE = [], RAWBT_TIMER = null;
+function imprimirRawbt(el, cfg) {
+  RAWBT_LOTE.push({ el, cfg }); clearTimeout(RAWBT_TIMER);
+  RAWBT_TIMER = setTimeout(async () => {
+    const lote = RAWBT_LOTE; RAWBT_LOTE = [];
+    try {
+      await carregarScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+      if (typeof window.html2canvas !== "function") throw new Error("Ainda carregando. Tente de novo.");
+      const partes = [];
+      for (const { el, cfg } of lote) {
+        const pontos = +cfg.largura === 58 ? 384 : 576; // largura da cabeça térmica em pontos (8 por mm)
+        const util = Math.max(+cfg.largura - 2 * (+cfg.margem || 0), 30);
+        const caixa = document.createElement("div");
+        caixa.style.cssText = `position:fixed;left:-10000px;top:0;background:#fff;width:${util}mm;padding:0 0 6mm`;
+        const cp = el.cloneNode(true); cp.removeAttribute("style"); cp.classList.add("cupom-imp");
+        cp.style.cssText = `width:${util}mm;max-width:none;margin:0;padding:0;border:0;box-shadow:none;font-size:${+cfg.fonte || 14}px;line-height:1.35;color:#000;font-weight:${cfg.negrito ? 600 : 400};background:#fff`;
+        cp.querySelectorAll("*").forEach((x) => { x.style.color = "#000"; });
+        cp.querySelectorAll("svg").forEach((x) => { x.style.filter = "brightness(0)"; });
+        cp.querySelectorAll("hr").forEach((x) => { x.style.borderTop = "1px dashed #000"; });
+        caixa.appendChild(cp); document.body.appendChild(caixa);
+        try {
+          const cv = await window.html2canvas(caixa, { scale: pontos / caixa.offsetWidth, backgroundColor: "#ffffff", logging: false });
+          for (let i = 0; i < Math.min(Math.max(+cfg.vias || 1, 1), 3); i++) partes.push(cv);
+        } finally { caixa.remove(); }
+      }
+      // junta tudo numa imagem só, em preto e branco puro (imprime mais nítido e mais rápido)
+      const W = Math.max(...partes.map((x) => x.width)), H = partes.reduce((a, x) => a + x.height, 0);
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); let y = 0; for (const p of partes) { g.drawImage(p, 0, y); y += p.height; }
+      const img = g.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 170 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      const b64 = cv.toDataURL("image/png").split(",")[1];
+      const url = "intent:data:image/png;base64," + b64 + "#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";
+      // se o celular não abrir o RawBT sozinho (falta de toque na tela), aparece um botão para tocar
+      let saiu = false; const vis = () => { if (document.hidden) saiu = true; }; document.addEventListener("visibilitychange", vis);
+      location.href = url;
+      setTimeout(() => { document.removeEventListener("visibilitychange", vis); if (saiu) return;
+        document.getElementById("rawbt-botao")?.remove();
+        const b = document.createElement("button"); b.id = "rawbt-botao"; b.className = "btn lg"; b.textContent = "🖨️ Tocar para imprimir";
+        b.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;box-shadow:0 6px 24px rgba(0,0,0,.3)";
+        b.onclick = () => { b.remove(); location.href = url; }; document.body.appendChild(b); setTimeout(() => b.remove(), 30000);
+      }, 1800);
+    } catch (e) { toast("Não deu para mandar para a impressora: " + (e.message || e), true); }
+  }, 700);
+}
 async function canvasDoCupom(alvo) {
   await carregarScript("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
   await carregarScript("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
