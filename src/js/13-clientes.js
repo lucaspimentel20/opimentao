@@ -5,7 +5,7 @@ function ClienteForm({ cl, onFechar, onSalvo }) {
   return html`<${Modal} titulo=${cl ? "Editar cliente" : "Novo cliente"} onFechar=${onFechar} rod=${html`<button class="btn out" onClick=${onFechar}>Cancelar</button><button class="btn" disabled=${n.trim().length < 2 || oc} onClick=${() => rodar(async () => { const id = cl?.id || novoId("P"); await gravar("clientes", id, { nome: n.trim(), telefone: t.trim(), documento: d.trim(), limite: paraCentavos(lim) || 0, ativo: at, criadoEm: cl?.criadoEm || agora() }); onSalvo?.(id); onFechar(); }, "Cliente salvo")}>Salvar</button>`}>
     <${Campo} r="Nome"><input autofocus value=${n} onInput=${(e) => setN(e.target.value)}/></${Campo}>
     <div class="grade"><${Campo} r="Telefone / WhatsApp"><input inputmode="tel" value=${t} onInput=${(e) => setT(e.target.value)}/></${Campo}><${Campo} r="CPF / CNPJ"><input value=${d} onInput=${(e) => setD(e.target.value)}/></${Campo}></div>
-    <${Campo} r="Limite de fiado (R$)" d=${gestor ? "Vazio = sem limite" : "Só o gestor altera"}><input inputmode="decimal" disabled=${!gestor} value=${lim} onInput=${(e) => setLim(e.target.value)}/></${Campo}>
+    <${Campo} r="Limite de fiado (R$)" d=${gestor ? "Vazio = sem limite" : "Só o gestor altera"}><input data-reais inputmode="numeric" disabled=${!gestor} value=${lim} onInput=${(e) => setLim(e.target.value)}/></${Campo}>
     ${cl ? html`<label class="chk"><input type="checkbox" checked=${at} onChange=${(e) => setAt(e.target.checked)}/>Cliente ativo</label>` : null}
   </${Modal}>`;
 }
@@ -19,7 +19,7 @@ function Receber({ s, c, cl, onFechar }) {
     await gravar("recebimentos", chave, { clienteId: cl.id, valor: val, forma, sessaoId: sess.id, alocacoes: aloc, criadoPor: S.eu, criadoEm: agora() }); onFechar();
   }, "Recebimento registrado")}>Receber ${Number.isFinite(val) ? reais(val) : ""}</button>`}>
     <div class="lista">${abertos.map((t) => html`<label class="chk" style="border:1px solid var(--border);border-radius:10px;padding:4px 10px"><input type="checkbox" checked=${marc.includes(t.vendaId)} onChange=${(e) => setMarc(e.target.checked ? [...marc, t.vendaId] : marc.filter((x) => x !== t.vendaId))}/><span style="flex:1">${nomeTitulo(t)} · ${t.venc ? "vence " + dataBR(t.venc) : dataBR(t.criadoEm)}</span><b>${reais(t.saldo)}</b></label>`)}</div>
-    <div class="grade"><${Campo} r="Valor recebido (R$)" d=${"Selecionado: " + reais(dev)}><input inputmode="decimal" value=${v} onInput=${(e) => setV(e.target.value)}/></${Campo}><${Campo} r="Forma"><${Sel} valor=${forma} set=${setForma} opcoes=${FORMAS_SEL}/></${Campo}></div>
+    <div class="grade"><${Campo} r="Valor recebido (R$)" d=${"Selecionado: " + reais(dev)}><input data-reais inputmode="numeric" value=${v} onInput=${(e) => setV(e.target.value)}/></${Campo}><${Campo} r="Forma"><${Sel} valor=${forma} set=${setForma} opcoes=${FORMAS_SEL}/></${Campo}></div>
     ${val > dev ? html`<p class="av">O valor passa do selecionado.</p>` : null}
     ${forma === "pix" && val > 0 && val <= dev ? html`<${PixQR} s=${s} valor=${val} txid=${chave}/>` : null}
   </${Modal}>`;
@@ -46,11 +46,11 @@ function NotaAntigaForm({ cl, onFechar }) {
       <td style="min-width:150px"><${Sel} valor=${x.produtoId} set=${(v) => muda(x.k, "produtoId", v)} vazio="Produto" opcoes=${prods}/></td>
       <td><${Sel} valor=${x.unidade} set=${(v) => muda(x.k, "unidade", v)} opcoes=${[["cx", "cx"], ["kg", "kg"]]}/></td>
       <td><input inputmode="decimal" style="max-width:80px;text-align:right" placeholder="0" value=${x.qtd} onInput=${(e) => muda(x.k, "qtd", e.target.value)}/></td>
-      <td><input inputmode="decimal" style="max-width:100px;text-align:right" placeholder="0,00" value=${x.preco} onInput=${(e) => muda(x.k, "preco", e.target.value)}/></td>
+      <td><input data-reais inputmode="numeric" style="max-width:100px;text-align:right" placeholder="0,00" value=${x.preco} onInput=${(e) => muda(x.k, "preco", e.target.value)}/></td>
       <td class="r"><b>${it && Number.isFinite(it.total) && it.total > 0 ? reais(it.total) : "—"}</b></td>
       <td>${ls.length > 1 ? html`<button class="btn ghost sm" onClick=${() => setLs(ls.filter((y) => y.k !== x.k))}>✕</button>` : null}</td></tr>`; })}</tbody></table></div>
     <div class="lin" style="justify-content:space-between"><button class="btn out sm" onClick=${() => setLs([...ls, linha()])}>+ Produto</button><b>Total da nota: ${reais(total)}</b></div>
-    <div class="grade"><${Campo} r="Resto anterior (soma com a nota)" d="Saldo que ficou de antes. Deixe em branco se não tem."><input inputmode="decimal" placeholder="0,00" value=${rest} onInput=${(e) => setRest(e.target.value)}/></${Campo}><${Num} r="Total que vai para o fiado" v=${reais(restante)} d=${resto > 0 ? "nota " + reais(total) + " + resto " + reais(resto) : ""}/></div>
+    <div class="grade"><${Campo} r="Resto anterior (soma com a nota)" d="Saldo que ficou de antes. Deixe em branco se não tem."><input data-reais inputmode="numeric" placeholder="0,00" value=${rest} onInput=${(e) => setRest(e.target.value)}/></${Campo}><${Num} r="Total que vai para o fiado" v=${reais(restante)} d=${resto > 0 ? "nota " + reais(total) + " + resto " + reais(resto) : ""}/></div>
     ${rest.trim() && !restOk ? html`<small style="color:var(--err)">Valor do resto inválido.</small>` : null}
     ${!data ? html`<small class="txt">Escolha a data da nota.</small>` : !dataOk(data) ? html`<small style="color:var(--err)">Data inválida (não pode ser no futuro).</small>` : null}
   </${Modal}>`;
@@ -62,7 +62,7 @@ function DebitoForm({ cl, onFechar }) {
     await gravar("debitos", chave, { clienteId: cl.id, valor: val, descricao: f.descricao.trim(), dataNota: f.dataNota, vencimento: null, status: "ativo", criadoPor: S.eu, criadoEm: agora() }); onFechar();
   }, "Valor pendente lançado")}>Lançar ${Number.isFinite(val) && val > 0 ? reais(val) : ""}</button>`}>
     <div class="grade">
-      <${Campo} r="Valor (R$)"><input inputmode="decimal" autofocus value=${f.valor} onInput=${(e) => setF({ ...f, valor: e.target.value })} placeholder="0,00"/></${Campo}>
+      <${Campo} r="Valor (R$)"><input data-reais inputmode="numeric" autofocus value=${f.valor} onInput=${(e) => setF({ ...f, valor: e.target.value })} placeholder="0,00"/></${Campo}>
       <${Campo} r="Data da nota" d="Dia em que a conta foi feita"><input type="date" max=${hojeISO()} value=${f.dataNota} onInput=${(e) => setF({ ...f, dataNota: e.target.value })}/></${Campo}>
     </div>
     <${Campo} r="Descrição" d="Ex.: saldo anterior, conta do caderno, mercadoria de outubro"><input value=${f.descricao} onInput=${(e) => setF({ ...f, descricao: e.target.value })}/></${Campo}>

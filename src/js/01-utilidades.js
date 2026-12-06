@@ -58,3 +58,10 @@ const FORMAS_SEL = Object.entries(FORMAS).filter(([k]) => k !== "cartao");
 const cxDe = (it) => (!it?.caixaria ? [] : Array.isArray(it.caixaria) ? it.caixaria : [it.caixaria]);
 const tiposDo = (it) => (it.tipos && it.tipos.length ? it.tipos : it.tipoCaixaId ? [{ tipoCaixaId: it.tipoCaixaId, caixas: it.caixas }] : []);
 const tiposTxt = (c, it) => { const t = tiposDo(it); return t.length ? t.map((x) => `${x.caixas} cx ${c.tipos.get(x.tipoCaixaId)?.nome || ""}`).join(" + ") : `${it.caixas} ${it.embalagem === "saco" ? "sacos" : "cx"}`; };
+
+// campos de valor (R$): a vírgula fica fixa — digita só os números e os centavos vão se encaixando (1 → 0,01 · 1500 → 15,00)
+function mascaraReais(t) { const d = String(t || "").replace(/\D/g, "").replace(/^0+/, ""); if (!d) return ""; const n = d.padStart(3, "0"); return n.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + n.slice(-2); }
+if (typeof document !== "undefined") {
+  document.addEventListener("input", (e) => { const el = e.target; if (!el?.matches?.("input[data-reais]")) return; el.value = mascaraReais(el.value); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }, true);
+  document.addEventListener("focusin", (e) => { const el = e.target; if (el?.matches?.("input[data-reais]")) setTimeout(() => { try { el.select(); } catch {} }, 0); });
+}

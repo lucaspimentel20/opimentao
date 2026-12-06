@@ -38,8 +38,8 @@ function PrecoForm({ p, e, onFechar }) {
   const marg = (v, c) => (c && v ? ` · margem ${(((v / 100 - c) / (v / 100)) * 100).toFixed(0)}%` : "");
   return html`<${Modal} titulo=${"Preço de venda — " + p.nome} sub=${e.custoCx != null ? `Custo da última compra (com frete): ${reais(Math.round(e.custoCx * 100))}/cx · ${reais(Math.round(e.custoKg * 100))}/kg` : "Sem entrada ainda: o custo aparece depois da primeira compra."} onFechar=${onFechar} rod=${html`<button class="btn out" onClick=${onFechar}>Cancelar</button><button class="btn" disabled=${oc} onClick=${() => rodar(async () => { await gravar("produtos", p.id, { ...strip(p), precoCx: paraCentavos(cx) || 0, precoKg: paraCentavos(k) || 0, margem: Number(m.replace(",", ".")) || 0, minimoG: paraGramas(min) || 0 }); onFechar(); }, "Preço atualizado")}>Salvar</button>`}>
     <div class="grade">
-      <${Campo} r="Venda da caixa (R$)" d=${(e.sugCx != null ? "Sugerido " + reais(e.sugCx) : "") + marg(paraCentavos(cx), e.custoCx)}><input inputmode="decimal" value=${cx} onInput=${(x) => setCx(x.target.value)}/></${Campo}>
-      <${Campo} r="Venda do kg (R$)" d=${(e.sugKg != null ? "Sugerido " + reais(e.sugKg) : "") + marg(paraCentavos(k), e.custoKg)}><input inputmode="decimal" value=${k} onInput=${(x) => setK(x.target.value)}/></${Campo}>
+      <${Campo} r="Venda da caixa (R$)" d=${(e.sugCx != null ? "Sugerido " + reais(e.sugCx) : "") + marg(paraCentavos(cx), e.custoCx)}><input data-reais inputmode="numeric" value=${cx} onInput=${(x) => setCx(x.target.value)}/></${Campo}>
+      <${Campo} r="Venda do kg (R$)" d=${(e.sugKg != null ? "Sugerido " + reais(e.sugKg) : "") + marg(paraCentavos(k), e.custoKg)}><input data-reais inputmode="numeric" value=${k} onInput=${(x) => setK(x.target.value)}/></${Campo}>
       <${Campo} r="Margem para o sugerido (%)"><input inputmode="decimal" value=${m} onInput=${(x) => setM(x.target.value)}/></${Campo}>
       <${Campo} r="Avisar abaixo de (kg)"><input inputmode="decimal" value=${min} onInput=${(x) => setMin(x.target.value)}/></${Campo}>
     </div></${Modal}>`;

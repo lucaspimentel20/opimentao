@@ -8,7 +8,7 @@ function AbrirCaixa({ s }) {
   return html`<div class="pag"><h1>Caixa e Vendas</h1><div class="card" style="max-width:460px"><h2>Abrir o caixa</h2>
     <p class="txt">Informe o dinheiro que já está na gaveta (troco).</p>
     <${Campo} r="Qual caixa"><select value=${nome} onChange=${(e) => setNome(e.target.value)}>${ops.map((o) => html`<option value=${o} disabled=${ocup.includes(o)}>${o}${ocup.includes(o) ? " (em uso)" : ""}</option>`)}</select></${Campo}>
-    <${Campo} r="Troco inicial (R$)"><input inputmode="decimal" value=${troco} onInput=${(e) => setTroco(e.target.value)} placeholder="0,00"/></${Campo}>
+    <${Campo} r="Troco inicial (R$)"><input data-reais inputmode="numeric" value=${troco} onInput=${(e) => setTroco(e.target.value)} placeholder="0,00"/></${Campo}>
     <button class="btn lg" disabled=${oc || !Number.isFinite(paraCentavos(troco))} onClick=${() => rodar(async () => {
       if (sessaoMinha(S)) throw new Error("Você já tem um caixa aberto.");
       if (S.sessoes.some((x) => !x.fechamento && x.nome === nome)) throw new Error(nome + " já está aberto.");
@@ -235,7 +235,7 @@ function Pdv({ s, c, sessao }) {
       <button class="cli" onClick=${() => setEscCli(true)}><span style="flex:1"><b>${cliente ? cliente.nome : "Consumidor não identificado"}</b>${cliente && c.clientes.get(cliente.id)?.deve > 0 ? html`<small>Deve ${reais(c.clientes.get(cliente.id).deve)}</small>` : null}</span><span class="link">Trocar</span></button>
       ${itens.length ? html`<div>${itens.map((i) => html`<div class="it"><button class="c" onClick=${() => setEd(i)}><b>${i.nome}</b><small>${i.unidade === "cx" && i.meia ? meiaTxt(i.qtd) + " × " + reais(precoUn(i)) : i.unidade === "cx" ? (qtds(i).meias ? qtds(i).caixas + " cx + ½ cx" : i.qtd + " cx") + " × " + reais(paraCentavos(i.preco)) + (qtds(i).meias ? " (½ = " + reais(meiaDe(paraCentavos(i.preco))) + ")" : "") : kg(paraGramas(i.qtd)) + " × " + reais(paraCentavos(i.preco))}</small>${i.vai && listaCx(i).length ? html`<em>+ leva ${listaCx(i).map((x) => x.q + " " + nomeT(x.tipoId)).join(" + ")} caixa(s)</em>` : null}</button><b>${reais(totI(i))}</b><button class="btn ghost" aria-label="Tirar" onClick=${() => setItens(itens.filter((x) => x.k !== i.k))}>🗑</button></div>`)}</div>` : html`<p class="txt">Toque num produto para começar.</p>`}
       <div class="lin"><span>Subtotal</span><b>${reais(subtotal)}</b></div>
-      <div class="lin"><span>Desconto</span><input inputmode="decimal" placeholder="0,00" value=${desc} onInput=${(e) => setDesc(e.target.value)} style="width:120px;text-align:right"/></div>
+      <div class="lin"><span>Desconto</span><input data-reais inputmode="numeric" placeholder="0,00" value=${desc} onInput=${(e) => setDesc(e.target.value)} style="width:120px;text-align:right"/></div>
       <div class="tot"><span>Total</span><span>${reais(total)}</span></div>
       ${semPreco ? html`<p class="av" style="margin:0">${semPreco} item(ns) sem preço: coloque o preço para receber, ou salve como nota em aberto.</p>` : null}
       <button class="btn lg" disabled=${!itens.length || total <= 0 || semPreco > 0} onClick=${() => { setPagando(true); if (!f.dinheiro && !f.pix && !f.credito && !f.debito && !f.prazo) tudo("dinheiro"); }}>Receber ${reais(total)}<span class="tecla">F2</span></button>
@@ -249,7 +249,7 @@ function Pdv({ s, c, sessao }) {
       <${Campo} r=${html`${ed.unidade === "cx" ? (ed.meia ? "Quantas meias caixas" : "Quantas caixas") : "Peso em kg"}<span class="tecla">TAB → preço</span>`} d=${"Em estoque: " + saldoTxt(c.estoque.get(ed.produtoId)?.cx || 0, c.estoque.get(ed.produtoId)?.g || 0)}><input class="big" autofocus ref=${(el) => { if (el && !el._foc) { el._foc = 1; setTimeout(() => { el.focus(); el.select(); }, 30); } }} onFocus=${(e) => e.target.select()} onKeyDown=${enterAdd} inputmode="decimal" value=${ed.qtd} onInput=${(e) => setEd({ ...ed, qtd: e.target.value })} placeholder=${ed.unidade === "kg" ? "0,000" : "1"}/>${ed.unidade === "cx" && !ed.meia && /[.,]5$/.test(String(ed.qtd).trim()) && Number.isFinite(qtds(ed).caixas) ? html`<i style="font-style:normal;font-weight:800;color:var(--pri)">= ${qtds(ed).caixas} cx + ½ cx (${kg(qtds(ed).gramas)})</i>` : ed.unidade === "cx" && !ed.meia && ed.qtd && !Number.isFinite(qtds(ed).caixas) ? html`<i style="font-style:normal;color:var(--err)">Use caixas inteiras ou ,5 (ex.: 2 ou 2,5)</i>` : null}</${Campo}>
       ${(() => { const q = qtds(ed); const e = c.estoque.get(ed.produtoId) || { cx: 0, totalG: 0 }; const pc = c.prod.get(ed.produtoId)?.pesoCaixaG || 0; const falta = q.caixas > e.cx || (q.caixas || 0) * pc + (q.gramas || 0) > e.totalG; return falta ? html`<p class="av" style="background:#FFF1DA;border-radius:10px;padding:8px 12px">⚠ Estoque insuficiente: o estoque deste produto vai ficar negativo. A venda é permitida, mas confira a entrada.</p>` : null; })()}
       ${ed.unidade === "cx" ? html`<label class="chk" style=${"border:2px solid " + (ed.meia ? "var(--pri)" : "var(--border)") + ";border-radius:12px;padding:6px 12px;background:" + (ed.meia ? "var(--sec)" : "transparent")}><input type="checkbox" tabindex="-1" checked=${!!ed.meia} disabled=${!pesoMeia(ed.produtoId)} onChange=${(e) => setEd({ ...ed, meia: e.target.checked })}/><span>Meia caixa${pesoMeia(ed.produtoId) ? html`<small class="txt" style="display:block">O preço da caixa é dividido por 2. Cada meia caixa = ${kg(pesoMeia(ed.produtoId))}.</small>${ed.meia && Number(ed.qtd) > 0 ? html`<small style="display:block;font-weight:800">${ed.qtd} meia(s) caixa(s) = sai ${kg(pesoMeia(ed.produtoId) * Number(ed.qtd))} do estoque${pesoMeia(ed.produtoId) * Number(ed.qtd) > (c.estoque.get(ed.produtoId)?.totalG || 0) ? html` <span style="color:var(--err)">— mais do que tem em estoque! Confira a quantidade.</span>` : ""}</small>` : null}` : html` <small class="txt">— cadastre o peso da caixa do produto</small>`}</span></label>` : null}
-      <${Campo} r=${html`${"Preço por " + (ed.unidade === "cx" ? "caixa" : "kg") + " (R$)"}<span class="tecla">Enter adiciona</span>`} d=${ed.unidade === "cx" && ed.meia && paraCentavos(ed.preco) > 0 ? "Meia caixa sai por " + reais(meiaDe(paraCentavos(ed.preco))) : !paraCentavos(ed.preco) ? "Sem preço, o item só pode ir para nota em aberto" : ""}><input inputmode="decimal" placeholder="Digite o preço" onFocus=${(e) => e.target.select()} onKeyDown=${enterAdd} value=${ed.preco} onInput=${(e) => setEd({ ...ed, preco: e.target.value })}/></${Campo}>
+      <${Campo} r=${html`${"Preço por " + (ed.unidade === "cx" ? "caixa" : "kg") + " (R$)"}<span class="tecla">Enter adiciona</span>`} d=${ed.unidade === "cx" && ed.meia && paraCentavos(ed.preco) > 0 ? "Meia caixa sai por " + reais(meiaDe(paraCentavos(ed.preco))) : !paraCentavos(ed.preco) ? "Sem preço, o item só pode ir para nota em aberto" : ""}><input data-reais inputmode="numeric" placeholder="Digite o preço" onFocus=${(e) => e.target.select()} onKeyDown=${enterAdd} value=${ed.preco} onInput=${(e) => setEd({ ...ed, preco: e.target.value })}/></${Campo}>
       <${Campo} r="Caixa vazia"><div class="seg"><button tabindex="-1" class=${!ed.vai ? "on" : ""} onClick=${() => setEd({ ...ed, vai: false })}>Não vai caixa</button><button tabindex="-1" class=${ed.vai ? "on" : ""} onClick=${() => setEd({ ...ed, vai: true, cxq: ed.cxq || (ed.unidade === "cx" ? String(Math.ceil(Number(String(ed.qtd).replace(",", "."))) || 1) : "1") })}>Vai caixa</button></div></${Campo}>
       ${ed.vai ? html`<div class="card" style="background:var(--surface)">
         ${tiposRet.length ? html`<small class="txt">${tiposProd.length ? "Caixas que vieram com este produto" : "Tipos de caixa"}</small>
@@ -265,11 +265,11 @@ function Pdv({ s, c, sessao }) {
       ${levaCaixa && !cliente ? html`<p class="av">Esta venda leva caixa: escolha o cliente antes de concluir.</p>` : null}
       <div class="chips"><button onClick=${() => tudo("dinheiro")}>Tudo dinheiro</button><button onClick=${() => tudo("pix")}>Tudo Pix</button><button onClick=${() => tudo("credito")}>Tudo crédito</button><button onClick=${() => tudo("debito")}>Tudo débito</button><button onClick=${() => tudo("prazo")}>Tudo fiado</button></div>
       <div class="grade">
-        <${Campo} r="Dinheiro recebido"><input inputmode="decimal" value=${f.dinheiro} onInput=${(e) => setF({ ...f, dinheiro: e.target.value })} placeholder="0,00"/></${Campo}>
-        <${Campo} r="Pix"><input inputmode="decimal" value=${f.pix} onInput=${(e) => setF({ ...f, pix: e.target.value })} placeholder="0,00"/></${Campo}>
-        <${Campo} r="Cartão de crédito"><input inputmode="decimal" value=${f.credito} onInput=${(e) => setF({ ...f, credito: e.target.value })} placeholder="0,00"/></${Campo}>
-        <${Campo} r="Cartão de débito"><input inputmode="decimal" value=${f.debito} onInput=${(e) => setF({ ...f, debito: e.target.value })} placeholder="0,00"/></${Campo}>
-        <${Campo} r="Fiado" d="Fica na conta do cliente"><input inputmode="decimal" value=${f.prazo} onInput=${(e) => setF({ ...f, prazo: e.target.value })} placeholder="0,00"/></${Campo}>
+        <${Campo} r="Dinheiro recebido"><input data-reais inputmode="numeric" value=${f.dinheiro} onInput=${(e) => setF({ ...f, dinheiro: e.target.value })} placeholder="0,00"/></${Campo}>
+        <${Campo} r="Pix"><input data-reais inputmode="numeric" value=${f.pix} onInput=${(e) => setF({ ...f, pix: e.target.value })} placeholder="0,00"/></${Campo}>
+        <${Campo} r="Cartão de crédito"><input data-reais inputmode="numeric" value=${f.credito} onInput=${(e) => setF({ ...f, credito: e.target.value })} placeholder="0,00"/></${Campo}>
+        <${Campo} r="Cartão de débito"><input data-reais inputmode="numeric" value=${f.debito} onInput=${(e) => setF({ ...f, debito: e.target.value })} placeholder="0,00"/></${Campo}>
+        <${Campo} r="Fiado" d="Fica na conta do cliente"><input data-reais inputmode="numeric" value=${f.prazo} onInput=${(e) => setF({ ...f, prazo: e.target.value })} placeholder="0,00"/></${Campo}>
       </div>
       ${prazo > 0 ? html`<div class="card" style="background:var(--surface);gap:8px">
         ${cliente ? html`<div class="lin"><span>Fiado para <b>${cliente.nome}</b>${c.clientes.get(cliente.id)?.deve > 0 ? html` <small class="txt">(já deve ${reais(c.clientes.get(cliente.id).deve)})</small>` : null}</span><button class="btn ghost sm" onClick=${() => setEscCli(true)}>Trocar</button></div>` : html`<p class="av">Fiado precisa do cliente.</p><button class="btn out" onClick=${() => setEscCli(true)}>Escolher ou cadastrar cliente</button>`}
@@ -330,7 +330,7 @@ function MovCaixa({ s, sessao, onFechar }) {
   }, "Movimento registrado")}>Registrar</button>`}>
     <${Campo} r="Tipo"><${Sel} valor=${tipo} set=${setTipo} opcoes=${[["sangria", "Sangria (tirar dinheiro da gaveta)"], ["suprimento", "Suprimento (colocar troco)"], ["despesa", "Despesa paga pelo caixa"], ...(gestor ? [["retirada", "Retirada do dono"]] : [])]}/></${Campo}>
     ${livre ? html`<${Campo} r="Saiu como"><${Sel} valor=${forma} set=${setForma} opcoes=${FORMAS_SEL}/></${Campo}>` : null}
-    <${Campo} r="Valor (R$)"><input class="big" inputmode="decimal" value=${v} onInput=${(e) => setV(e.target.value)}/></${Campo}>
+    <${Campo} r="Valor (R$)"><input class="big" data-reais inputmode="numeric" value=${v} onInput=${(e) => setV(e.target.value)}/></${Campo}>
     <${Campo} r="Descrição"><input value=${d} onInput=${(e) => setD(e.target.value)} placeholder="Ex.: sacolas, depósito no banco"/></${Campo}>
   </${Modal}>`;
 }
@@ -348,9 +348,9 @@ function Fechar({ s, c, sessao, onFechar }) {
     for (const v of S.vendas) if (v.sessaoId === sessao.id) { const k = cv.get(v.id); if (k) custos[v.id] = { custo: Number(k.custo.toFixed(4)), itens: k.itens.map((i) => Number(i.custo.toFixed(4))), provisorio: k.provisorio }; }
     await alterar("sessoes", sessao.id, { fechamento: { custos, em: agora(), contado: { dinheiro: vals[0] || 0, pix: vals[1] || 0, cartao: vals[2] || 0 }, esperado: { dinheiro: e.dinheiro, pix: e.pix, cartao: e.cartao }, diferenca: cont - esp, obs: o.trim() } }); setRes(cont - esp);
   })}>Fechar caixa</button>`}>
-    <${Campo} r="Dinheiro contado na gaveta" d=${"Esperado " + reais(e.dinheiro)}><input inputmode="decimal" value=${d} onInput=${(x) => setD(x.target.value)}/></${Campo}>
-    <${Campo} r="Total em Pix" d=${"Esperado " + reais(e.pix)}><input inputmode="decimal" value=${p} onInput=${(x) => setP(x.target.value)}/></${Campo}>
-    <${Campo} r="Total em cartão" d=${"Esperado " + reais(e.cartao)}><input inputmode="decimal" value=${k} onInput=${(x) => setK(x.target.value)}/></${Campo}>
+    <${Campo} r="Dinheiro contado na gaveta" d=${"Esperado " + reais(e.dinheiro)}><input data-reais inputmode="numeric" value=${d} onInput=${(x) => setD(x.target.value)}/></${Campo}>
+    <${Campo} r="Total em Pix" d=${"Esperado " + reais(e.pix)}><input data-reais inputmode="numeric" value=${p} onInput=${(x) => setP(x.target.value)}/></${Campo}>
+    <${Campo} r="Total em cartão" d=${"Esperado " + reais(e.cartao)}><input data-reais inputmode="numeric" value=${k} onInput=${(x) => setK(x.target.value)}/></${Campo}>
     <${Campo} r="Observação"><input value=${o} onInput=${(x) => setO(x.target.value)}/></${Campo}>
     ${prontos ? html`<p class=${cont === esp ? "ok" : "av"}>${cont === esp ? "Confere com o esperado." : "Diferença de " + reais(cont - esp)}</p>` : null}
   </${Modal}>`;
@@ -418,7 +418,7 @@ function AcrescentarItens({ s, c, v, onFechar }) {
       <td style="min-width:150px"><${Sel} valor=${x.produtoId} set=${(val) => muda(x.k, "produtoId", val)} vazio="Produto" opcoes=${prods}/></td>
       <td><${Sel} valor=${x.unidade} set=${(val) => muda(x.k, "unidade", val)} opcoes=${[["cx", "cx"], ["kg", "kg"]]}/></td>
       <td><input inputmode="decimal" style="max-width:80px;text-align:right" placeholder="0" value=${x.qtd} onInput=${(e) => muda(x.k, "qtd", e.target.value)}/>${it && x.unidade === "cx" && it.q > 0 && !Number.isInteger(it.q) ? html`<br/><small style="color:var(--err)">caixa inteira</small>` : null}</td>
-      <td><input inputmode="decimal" style="max-width:100px;text-align:right" placeholder="0,00" value=${x.preco} onInput=${(e) => muda(x.k, "preco", e.target.value)}/></td>
+      <td><input data-reais inputmode="numeric" style="max-width:100px;text-align:right" placeholder="0,00" value=${x.preco} onInput=${(e) => muda(x.k, "preco", e.target.value)}/></td>
       <td class="r"><b>${it && it.ok ? reais(it.total) : "—"}</b></td>
       <td>${ls.length > 1 ? html`<button class="btn ghost sm" onClick=${() => setLs(ls.filter((y) => y.k !== x.k))}>✕</button>` : null}</td></tr>`; })}</tbody></table></div>
     <div class="lin" style="justify-content:space-between"><button class="btn out sm" onClick=${() => setLs([...ls, linha()])}>+ Produto</button><b>Nota: ${reais(v.total)} → ${reais(v.total + soma)}</b></div>
