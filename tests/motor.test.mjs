@@ -165,3 +165,16 @@ test("mercadoria que rendeu: entra no estoque com custo zero e a venda dela não
   const r = M.consumir(M.calcular(s), "P1", 12, 0);
   assert.equal(r.custo, 1000);
 });
+
+test("zerar estoque na abertura: ajuste por lote deixa tudo em zero (inclusive negativo e caixa aberta)", () => {
+  const s = base();
+  s.vendas.push(venda(s, "V1", { cx: 2, total: 30000, pagamentos: [{ forma: "dinheiro", valor: 30000 }] }));
+  s.vendas.push(venda(s, "V2", { g: 3000, total: 4500, pagamentos: [{ forma: "pix", valor: 4500 }] }));
+  s.produtos.push({ id: "P2", nome: "Tomate", pesoCaixaG: 20000 });
+  s.movEstoque.push({ tipo: "ajuste", produtoId: "P2", deltas: [{ loteId: "N-P2", cx: -3, g: 0 }] });
+  const c = M.calcular(s); const por = new Map();
+  for (const l of c.lotes) { if (!l.cx && !l.g) continue; const t = por.get(l.produtoId) || []; t.push(l); por.set(l.produtoId, t); }
+  for (const [pid, ls] of por) s.movEstoque.push({ tipo: "ajuste", produtoId: pid, deltas: ls.map((l) => ({ loteId: l.id, cx: -l.cx, g: -l.g })) });
+  const d = M.calcular(s);
+  for (const id of ["P1", "P2"]) { const e = d.estoque.get(id); assert.equal(e.cx, 0); assert.equal(e.g, 0); }
+});

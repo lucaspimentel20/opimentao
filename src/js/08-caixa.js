@@ -13,7 +13,47 @@ function AbrirCaixa({ s }) {
       if (sessaoMinha(S)) throw new Error("Você já tem um caixa aberto.");
       if (S.sessoes.some((x) => !x.fechamento && x.nome === nome)) throw new Error(nome + " já está aberto.");
       await gravar("sessoes", novoId("S"), { nome, operadorId: S.eu, saldoInicial: paraCentavos(troco) || 0, abertoEm: agora() });
-    }, "Caixa aberto. Boas vendas!")}>Abrir caixa</button></div></div>`;
+    }, "Caixa aberto. Boas vendas!")}>Abrir caixa</button></div>
+    <${ZerarEstoque} s=${s}/></div>`;
+}
+// abertura do caixa: imprime o estoque que sobrou e zera, para o caixa novo começar do zero
+function saldoPorProduto() {
+  const calc = calcular(S); const por = new Map();
+  for (const l of calc.lotes) { if (!l.cx && !l.g) continue; const t = por.get(l.produtoId) || { cx: 0, g: 0, lotes: [] }; t.cx += l.cx; t.g += l.g; t.lotes.push(l); por.set(l.produtoId, t); }
+  return { calc, por };
+}
+function imprimirEstoqueAtual(titulo) {
+  const { calc, por } = saldoPorProduto(); const nome = (id) => calc.prod.get(id)?.nome || "Produto";
+  const tem = [...por].filter(([id, t]) => t.cx > 0 || t.g > 0).sort((a, b) => nome(a[0]).localeCompare(nome(b[0])));
+  const neg = [...por].filter(([id, t]) => t.cx < 0 || t.g < 0).sort((a, b) => nome(a[0]).localeCompare(nome(b[0])));
+  const emCx = (id, t) => t.cx + (calc.prod.get(id)?.pesoCaixaG ? t.g / calc.prod.get(id).pesoCaixaG : 0);
+  const tot = tem.reduce((a, [id, t]) => a + emCx(id, t), 0);
+  const q = (id, t) => (t.cx < 0 || t.g < 0 ? qtdCx(id, -t.cx, -t.g) : qtdCx(id, t.cx, t.g));
+  const el = document.createElement("div");
+  render(html`<div class="cupom resumo-imp">
+    <div class="c"><b>O PIMENTÃO</b><br/>${titulo}</div>
+    <div class="c">${new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}<br/>${S.pessoas.find((p) => p.id === S.eu)?.nome || ""}</div><hr/>
+    <div class="c"><b>ESTOQUE QUE TINHA</b></div>
+    ${tem.length ? tem.map(([id, t]) => html`<div class="par"><span>${nome(id)}</span><b>${q(id, t)}</b></div>`) : html`<div class="c">nada em estoque</div>`}
+    <div class="par"><b>TOTAL</b><b>${String(Math.round(tot * 2) / 2).replace(".5", "½").replace(/^0½/, "½")} cx</b></div>
+    ${neg.length ? html`<hr/><div class="c"><b>VENDIDO SEM ENTRADA</b><br/><small>(estava negativo)</small></div>${neg.map(([id, t]) => html`<div class="par"><span>${nome(id)}</span><b>${q(id, t)}</b></div>`)}` : null}
+  </div>`, el);
+  imprimirCupom(el.firstElementChild);
+  return { calc, por, n: tem.length + neg.length };
+}
+function ZerarEstoque({ s }) {
+  const [oc, rodar] = useAcao();
+  const n = (() => { let k = 0; const vistos = new Set(); for (const l of calcular(s).lotes) if ((l.cx || l.g) && !vistos.has(l.produtoId)) { vistos.add(l.produtoId); k++; } return k; })();
+  const zerar = () => rodar(async () => {
+    if (!n) throw new Error("O estoque já está zerado.");
+    if (!confirm("Vai IMPRIMIR o estoque que tem agora e depois ZERAR o estoque de todos os produtos (" + n + "). Continuar?")) return;
+    const { por } = imprimirEstoqueAtual("ESTOQUE ZERADO NA ABERTURA");
+    const em = agora();
+    for (const [pid, t] of por) await gravar("movEstoque", novoId("A"), { tipo: "ajuste", produtoId: pid, deltas: t.lotes.map((l) => ({ loteId: l.id, cx: -l.cx, g: -l.g })), custo: 0, motivo: "Zerado na abertura do caixa", zerarAbertura: true, criadoPor: S.eu, criadoEm: em });
+  }, "Estoque impresso e zerado ✅");
+  return html`<div class="card" style="max-width:460px"><h2>Zerar estoque</h2>
+    <p class="txt">Imprime o que sobrou no estoque e zera tudo, para o caixa começar do zero. ${n ? html`<b>${n} produto${n > 1 ? "s" : ""} com estoque agora.</b>` : "O estoque já está zerado."}</p>
+    <div class="acoes"><button class="btn out" onClick=${() => imprimirEstoqueAtual("ESTOQUE ATUAL")}>🖨️ Só imprimir</button><button class="btn red" disabled=${oc || !n} onClick=${zerar}>🖨️ Imprimir e zerar estoque</button></div></div>`;
 }
 
 function Pdv({ s, c, sessao }) {
