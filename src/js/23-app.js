@@ -31,13 +31,13 @@ function App() {
   else if (base === "clientes" || base === "cliente") tela = html`<${Clientes} s=${s} c=${c} selId=${base === "cliente" ? arg : null}/>`;
   else if (base === "financeiro") tela = html`<${Financeiro} s=${s} c=${c}/>`;
   else if (base === "relatorios") tela = html`<${Relatorios} s=${s} c=${c}/>`;
-  else tela = html`<${Config} s=${s}/>`;
+  else tela = html`<${Config} key=${arg || ""} s=${s}/>`;
   const nome = s.pessoas.find((p) => p.id === s.eu)?.nome || s.euNome;
   return html`<div class="shell">
     <aside class="side"><div class="logo"><${Pimentao}/><span><span class="o">O</span> Pimentão</span></div>
       <nav class="nav">${menu.map(([k, r]) => html`<a href=${"#" + k} class=${ativo === k ? "on" : ""}>${r}</a>`)}</nav>
       <div class="quem"><b>${nome}</b><span>${gestor ? "Gestor" : "Operador"}</span>${s.offline || s.pendentes ? html`<small style="display:block;color:#FFB4A9">${s.offline ? "Sem internet" : "Enviando…"}${s.pendentes ? ` · ${s.pendentes} para enviar` : ""}</small>` : null}<div style="display:flex;gap:6px;margin-top:8px"><button class="btn ghost sm" style="color:#FFF8EE" onClick=${() => setMinhaSenha(true)}>Minha senha</button><button class="btn ghost sm" style="color:#FFF8EE" onClick=${sair}>Sair</button></div></div></aside>
-    <header class="top"><div class="logo"><${Pimentao} t=${24}/><span><span class="o">O</span> Pimentão</span></div><small>${nome} · ${gestor ? "Gestor" : "Operador"} · <a href="#" style="color:inherit" onClick=${(e) => { e.preventDefault(); sair(); }}>Sair</a></small></header>
+    <header class="top"><div class="logo"><${Pimentao} t=${24}/><span><span class="o">O</span> Pimentão</span></div><small><a href="#config-impressora" style="color:inherit;text-decoration:none;font-size:1.1rem" title="Impressora">🖨️</a> ${nome} · ${gestor ? "Gestor" : "Operador"} · <a href="#" style="color:inherit" onClick=${(e) => { e.preventDefault(); sair(); }}>Sair</a></small></header>
     <main class="main">${s.offline || s.pendentes ? html`<div class="aviso-offline">📴 ${s.offline ? "Sem internet — pode continuar vendendo." : "Internet voltou — enviando…"}${s.pendentes ? ` ${s.pendentes} operação(ões) guardada(s) neste aparelho, serão enviadas sozinhas.` : ""}</div>` : null}${s.erro ? html`<p class="erro">${s.erro}</p>` : null}${tela}</main>
     <nav class="bottom">${menu.map(([k, r]) => html`<a href=${"#" + k} class=${ativo === k ? "on" : ""}>${r.split(" ")[0]}</a>`)}</nav>
     ${minhaSenha ? html`<${SenhaForm} u=${{ id: s.eu, nome }} onFechar=${() => setMinhaSenha(false)}/>` : null}

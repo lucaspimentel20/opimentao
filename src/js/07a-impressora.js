@@ -6,6 +6,7 @@ const IMP_PADRAO = { modo: "direto", largura: 80, margem: 3, fonte: 14, vias: 1,
 function impConfig() {
   try {
     const salvo = JSON.parse(localStorage.getItem(IMP_CHAVE) || "{}");
+    if (!salvo.modo && /Android/i.test(navigator.userAgent || "")) { salvo.modo = "rawbt"; if (!salvo.largura) { salvo.largura = 58; salvo.margem = 2; salvo.fonte = 11; } }
     if ((salvo.v || 0) < 2) salvo.auto = true; // v2: imprime sozinho ao concluir a venda
     if ((salvo.v || 0) < 3 && (!salvo.fonte || salvo.fonte <= 12) && (salvo.largura || 80) >= 80) salvo.fonte = 14; // v3: letra maior no cupom
     if (salvo.v !== 3) { salvo.v = 3; localStorage.setItem(IMP_CHAVE, JSON.stringify({ ...IMP_PADRAO, ...salvo })); }

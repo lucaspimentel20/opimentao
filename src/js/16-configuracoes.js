@@ -30,7 +30,7 @@ function ProdutoForm({ p, onFechar }) {
 }
 function Config({ s }) {
   const gestor = papelDe(s) === "gestor";
-  const [aba, setAba] = useState(gestor ? "produtos" : "fornecedores"); const [pf, setPf] = useState(undefined); const [ff, setFf] = useState(undefined); const [lf, setLf] = useState(undefined); const [oc, rodar] = useAcao();
+  const [aba, setAba] = useState(location.hash === "#config-impressora" ? "impressora" : gestor ? "produtos" : "fornecedores"); const [pf, setPf] = useState(undefined); const [ff, setFf] = useState(undefined); const [lf, setLf] = useState(undefined); const [oc, rodar] = useAcao();
   return html`<div class="pag"><h1>Configurações</h1>
     <${Tabs} abas=${[...(gestor ? [["produtos", "Produtos"]] : []), ["fornecedores", "Fornecedores"], ["locais", "Locais de origem"], ["impressora", "Impressora"], ...(gestor ? [["equipe", "Equipe"], ["pix", "Pix"], ["backup", "Backup"]] : [])]} atual=${aba} set=${setAba}/>
     ${aba === "produtos" ? html`<div class="card"><div class="cab"><h2>Produtos</h2><button class="btn" onClick=${() => setPf(null)}>+ Novo produto</button></div><p class="txt">Os preços de venda ficam em Estoque › Preço.</p>
